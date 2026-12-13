@@ -276,7 +276,7 @@
   <div class="app">
     <div class="top-bar">
       <form class="url-bar" id="urlForm">
-        <input type="url" id="urlInput" placeholder="https://..." required />
+        <input type="text" id="urlInput" placeholder="example.com または https://..." required />
         <button type="submit" class="primary">保存</button>
       </form>
       <div class="auth-box">
@@ -344,7 +344,6 @@
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    // ★ Firebase Console で取得した自分の設定に置き換えてください
     const firebaseConfig = {
       apiKey: "AIzaSyBdBA-XfRlaG20CL8NG23ijxvuinz9kWNI",
       authDomain: "bookmark-b54a8.firebaseapp.com",
@@ -370,6 +369,31 @@
     let pendingUrl = "";
 
     const $ = (id) => document.getElementById(id);
+
+    function normalizeUrl(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return "";
+
+      let candidate = trimmed;
+      if (/^\/\//.test(candidate)) {
+        candidate = "https:" + candidate;
+      } else if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(candidate)) {
+        candidate = "https://" + candidate;
+      }
+
+      try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          return "";
+        }
+        if (!parsed.hostname || !parsed.hostname.includes(".")) {
+          return "";
+        }
+        return parsed.toString();
+      } catch (_) {
+        return "";
+      }
+    }
 
     function loadLocal() {
       try {
@@ -590,9 +614,12 @@
 
     $("urlForm").onsubmit = (e) => {
       e.preventDefault();
-      const url = $("urlInput").value.trim();
-      if (!url) return;
-      openSaveModal(url);
+      const normalized = normalizeUrl($("urlInput").value);
+      if (!normalized) {
+        alert("有効なURLまたはドメインを入力してください。");
+        return;
+      }
+      openSaveModal(normalized);
     };
 
     $("modalCancelBtn").onclick = closeSaveModal;
