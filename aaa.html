@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkRelay</title>
+  <style>
+    :root {
+      --bg: #0b0e13;
+      --row: #12161f;
+      --row-hover: #181e2b;
+      --border: #232a3a;
+      --text: #e6edf7;
+      --muted: #8a96ab;
+      --accent: #38bdf8;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", sans-serif;
+      font-size: 13px;
+      padding: 16px;
+    }
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      background: var(--row);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); background: var(--row-hover); }
+    button.primary {
+      background: var(--accent);
+      color: #071018;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* リンク入力欄＋アカウント */
+    .top-bar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .url-bar {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+    }
+    .url-bar input {
+      flex: 1;
+      background: var(--row);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 10px;
+      outline: none;
+    }
+    .url-bar input:focus { border-color: var(--accent); }
+
+    .auth-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .auth-user {
+      font-size: 11px;
+      color: var(--muted);
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* フォルダ帯＆ソート */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      min-height: 26px;
+    }
+    .folder-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .folder-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      background: var(--row);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .folder-pill.active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .folder-del {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+    .folder-del:hover { color: var(--danger); }
+
+    .sort-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .sort-box select {
+      background: var(--row);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      color: var(--text);
+      outline: none;
+    }
+    .sort-box select:focus { border-color: var(--accent); }
+
+    /* 保存されたリンク一覧（超コンパクト） */
+    .link-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border);
+    }
+    .link-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--border);
+      background: var(--row);
+      min-height: 26px;
+    }
+    .link-row:hover { background: var(--row-hover); }
+    .link-icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+    .link-name {
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
+    }
+    .link-name:hover { color: var(--accent); text-decoration: underline; }
+    .link-folder {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .link-url {
+      flex: 1;
+      min-width: 0;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .row-actions button {
+      padding: 1px 6px;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+    .empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* 保存時モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--row);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-title { font-weight: 700; font-size: 13px; }
+    .modal-url {
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .modal label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .modal input, .modal select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    .modal input:focus, .modal select:focus { border-color: var(--accent); }
+    .new-folder-box {
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .new-folder-box.open { display: flex; }
+    .modal-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <form class="url-bar" id="urlForm">
+        <input type="url" id="urlInput" placeholder="https://..." required />
+        <button type="submit" class="primary">保存</button>
+      </form>
+      <div class="auth-box">
+        <span class="auth-user" id="authUserLabel">未ログイン</span>
+        <button type="button" id="loginBtn">Googleログイン</button>
+        <button type="button" id="logoutBtn" style="display: none">ログアウト</button>
+      </div>
+    </div>
+
+    <div class="control-bar">
+      <div class="folder-strip" id="folderStrip"></div>
+      <div class="sort-box">
+        <span>並び替え</span>
+        <select id="sortSelect" aria-label="並び替え">
+          <option value="added_desc">追加したリンク順（新しい順）</option>
+          <option value="added_asc">追加したリンク順（古い順）</option>
+          <option value="used_desc">使用したリンク順（直近順）</option>
+          <option value="used_count">使用したリンク順（回数順）</option>
+          <option value="name_asc">名前順</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="link-list" id="linkList"></div>
+  </div>
+
+  <div class="modal-backdrop" id="saveModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-title">保存設定</div>
+      <div class="modal-url" id="modalUrlPreview"></div>
+      <label>
+        名前（空欄ならURLから整形して作成）
+        <input type="text" id="modalNameInput" />
+      </label>
+      <label>
+        入れるフォルダ
+        <select id="modalFolderSelect"></select>
+      </label>
+      <div class="new-folder-box" id="newFolderBox">
+        <label>
+          作成するフォルダ名
+          <input type="text" id="modalNewFolderInput" />
+        </label>
+      </div>
+      <div class="modal-btns">
+        <button type="button" id="modalCancelBtn">キャンセル</button>
+        <button type="button" class="primary" id="modalConfirmBtn">決定</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // ★ Firebase Console で取得した自分の設定に置き換えてください
+    const firebaseConfig = {
+      apiKey: "AIzaSyBdBA-XfRlaG20CL8NG23ijxvuinz9kWNI"
+      authDomain: "bookmark-b54a8.firebaseapp.com",
+      projectId: "bookmark-b54a8",
+      storageBucket: "bookmark-b54a8.firebasestorage.app",
+      messagingSenderId: "491230668953",
+      appId: "1:491230668953:web:aab29e3cd4c1eb909a7008"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    const NEW_FOLDER_VALUE = "__CREATE_NEW_FOLDER__";
+    const LOCAL_KEY = "linkrelay_local_fallback";
+
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let data = { folders: [], links: [] };
+    let activeFolder = null;
+    let sortMode = "added_desc";
+    let pendingUrl = "";
+
+    const $ = (id) => document.getElementById(id);
+
+    function loadLocal() {
+      try {
+        const d = JSON.parse(localStorage.getItem(LOCAL_KEY));
+        if (d && Array.isArray(d.folders) && Array.isArray(d.links)) return d;
+      } catch (_) {}
+      return { folders: [], links: [] };
+    }
+
+    async function save() {
+      if (currentUser) {
+        const userDoc = doc(db, "users", currentUser.uid);
+        await setDoc(userDoc, {
+          folders: data.folders,
+          links: data.links,
+          updatedAt: Date.now()
+        });
+      } else {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
+      }
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function cleanNameFromUrl(rawUrl) {
+      const stripNoise = (str) => {
+        let s = str;
+        try { s = decodeURIComponent(s); } catch (_) {}
+        s = s
+          .replace(/\.(html?|php|aspx?|jsp)$/i, "")
+          .replace(/www\d*/gi, "")
+          .replace(/google/gi, "")
+          .replace(/\b(com|co|jp|net|org|io|app|dev|edu|gov)\b/gi, "")
+          .replace(/[.\/:_-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        return s;
+      };
+
+      try {
+        const u = new URL(rawUrl);
+        const pathParts = u.pathname.split("/").filter(Boolean);
+        for (let i = pathParts.length - 1; i >= 0; i--) {
+          const cleanedPart = stripNoise(pathParts[i]);
+          if (cleanedPart) return cleanedPart;
+        }
+        const cleanedHost = stripNoise(u.hostname);
+        if (cleanedHost) return cleanedHost;
+      } catch (_) {}
+
+      return stripNoise(rawUrl) || "link";
+    }
+
+    function getFaviconUrl(url) {
+      try {
+        const u = new URL(url);
+        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=32`;
+      } catch (_) {
+        return "";
+      }
+    }
+
+    async function deleteFolder(folderName, e) {
+      e.stopPropagation();
+      data.folders = data.folders.filter((f) => f !== folderName);
+      data.links.forEach((l) => {
+        if (l.folder === folderName) l.folder = "";
+      });
+      if (activeFolder === folderName) activeFolder = null;
+      render();
+      await save();
+    }
+
+    async function deleteLink(id) {
+      data.links = data.links.filter((l) => l.id !== id);
+      render();
+      await save();
+    }
+
+    async function markUsed(id) {
+      const target = data.links.find((l) => l.id === id);
+      if (!target) return;
+      target.lastUsedAt = Date.now();
+      target.useCount = (target.useCount || 0) + 1;
+      if (sortMode === "used_desc" || sortMode === "used_count") {
+        renderLinks();
+      }
+      await save();
+    }
+
+    function sortLinks(list) {
+      const copy = [...list];
+      switch (sortMode) {
+        case "added_asc":
+          return copy.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        case "used_desc":
+          return copy.sort((a, b) => ((b.lastUsedAt || 0) - (a.lastUsedAt || 0)) || ((b.createdAt || 0) - (a.createdAt || 0)));
+        case "used_count":
+          return copy.sort((a, b) => ((b.useCount || 0) - (a.useCount || 0)) || ((b.createdAt || 0) - (a.createdAt || 0)));
+        case "name_asc":
+          return copy.sort((a, b) => (a.name || "").localeCompare(b.name || "", "ja"));
+        case "added_desc":
+        default:
+          return copy.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      }
+    }
+
+    function renderFolders() {
+      const strip = $("folderStrip");
+      strip.innerHTML = "";
+      if (data.folders.length === 0) return;
+
+      const allPill = document.createElement("span");
+      allPill.className = "folder-pill" + (activeFolder === null ? " active" : "");
+      allPill.textContent = `すべて (${data.links.length})`;
+      allPill.onclick = () => { activeFolder = null; render(); };
+      strip.appendChild(allPill);
+
+      data.folders.forEach((f) => {
+        const pill = document.createElement("span");
+        pill.className = "folder-pill" + (activeFolder === f ? " active" : "");
+        pill.onclick = () => {
+          activeFolder = activeFolder === f ? null : f;
+          render();
+        };
+
+        const label = document.createElement("span");
+        label.textContent = f;
+        pill.appendChild(label);
+
+        const del = document.createElement("span");
+        del.className = "folder-del";
+        del.textContent = "×";
+        del.title = "フォルダを削除";
+        del.onclick = (ev) => deleteFolder(f, ev);
+        pill.appendChild(del);
+
+        strip.appendChild(pill);
+      });
+    }
+
+    function renderLinks() {
+      const list = $("linkList");
+      const filtered = activeFolder
+        ? data.links.filter((l) => l.folder === activeFolder)
+        : data.links;
+      const rows = sortLinks(filtered);
+
+      if (rows.length === 0) {
+        list.innerHTML = `<div class="empty">リンクなし</div>`;
+        return;
+      }
+
+      list.innerHTML = rows.map((l) => {
+        const iconUrl = getFaviconUrl(l.url);
+        return `
+          <div class="link-row">
+            ${iconUrl ? `<img class="link-icon" src="${esc(iconUrl)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : ""}
+            <a class="link-name" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.name)}" data-open-id="${esc(l.id)}">${esc(l.name)}</a>
+            ${l.folder ? `<span class="link-folder">${esc(l.folder)}</span>` : ""}
+            <span class="link-url" title="${esc(l.url)}">${esc(l.url)}</span>
+            <div class="row-actions">
+              <button type="button" class="danger" data-del-id="${esc(l.id)}">×</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-open-id]").forEach((el) => {
+        el.addEventListener("click", () => markUsed(el.dataset.openId));
+      });
+      list.querySelectorAll("[data-del-id]").forEach((el) => {
+        el.addEventListener("click", () => deleteLink(el.dataset.delId));
+      });
+    }
+
+    function render() {
+      renderFolders();
+      renderLinks();
+    }
+
+    function syncNewFolderInputVisibility() {
+      const isCreate = $("modalFolderSelect").value === NEW_FOLDER_VALUE;
+      $("newFolderBox").classList.toggle("open", isCreate);
+      if (isCreate) $("modalNewFolderInput").focus();
+    }
+
+    function openSaveModal(url) {
+      pendingUrl = url;
+      $("modalUrlPreview").textContent = url;
+      $("modalNameInput").value = "";
+      $("modalNameInput").placeholder = cleanNameFromUrl(url);
+      $("modalNewFolderInput").value = "";
+      $("newFolderBox").classList.remove("open");
+
+      const sel = $("modalFolderSelect");
+      sel.innerHTML =
+        `<option value="">（フォルダなし）</option>` +
+        data.folders.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join("") +
+        `<option value="${NEW_FOLDER_VALUE}">＋ 新規作成</option>`;
+
+      sel.value = activeFolder && data.folders.includes(activeFolder) ? activeFolder : "";
+      $("saveModal").classList.add("open");
+      $("modalNameInput").focus();
+    }
+
+    function closeSaveModal() {
+      pendingUrl = "";
+      $("newFolderBox").classList.remove("open");
+      $("saveModal").classList.remove("open");
+    }
+
+    $("modalFolderSelect").onchange = syncNewFolderInputVisibility;
+
+    $("urlForm").onsubmit = (e) => {
+      e.preventDefault();
+      const url = $("urlInput").value.trim();
+      if (!url) return;
+      openSaveModal(url);
+    };
+
+    $("modalCancelBtn").onclick = closeSaveModal;
+
+    $("modalConfirmBtn").onclick = async () => {
+      if (!pendingUrl) return;
+
+      const typedName = $("modalNameInput").value.trim();
+      const finalName = typedName || cleanNameFromUrl(pendingUrl);
+
+      const selectedVal = $("modalFolderSelect").value;
+      let targetFolder = "";
+
+      if (selectedVal === NEW_FOLDER_VALUE) {
+        const created = $("modalNewFolderInput").value.trim();
+        if (created) {
+          if (!data.folders.includes(created)) data.folders.push(created);
+          targetFolder = created;
+        }
+      } else {
+        targetFolder = selectedVal;
+      }
+
+      const now = Date.now();
+      data.links.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(now + Math.random()),
+        name: finalName,
+        url: pendingUrl,
+        folder: targetFolder,
+        createdAt: now,
+        lastUsedAt: 0,
+        useCount: 0
+      });
+
+      $("urlInput").value = "";
+      closeSaveModal();
+      render();
+      $("urlInput").focus();
+      await save();
+    };
+
+    $("sortSelect").onchange = (e) => {
+      sortMode = e.target.value;
+      renderLinks();
+    };
+
+    $("loginBtn").onclick = async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        alert("ログインに失敗しました: " + err.message);
+      }
+    };
+
+    $("logoutBtn").onclick = async () => {
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+
+      currentUser = user;
+      if (user) {
+        $("authUserLabel").textContent = user.displayName || user.email || "ログイン中";
+        $("loginBtn").style.display = "none";
+        $("logoutBtn").style.display = "inline-block";
+
+        const userDoc = doc(db, "users", user.uid);
+        unsubscribeSnapshot = onSnapshot(userDoc, (snap) => {
+          if (snap.exists()) {
+            const d = snap.data();
+            data = {
+              folders: Array.isArray(d.folders) ? d.folders : [],
+              links: Array.isArray(d.links) ? d.links : []
+            };
+          } else {
+            data = { folders: [], links: [] };
+          }
+          if (activeFolder && !data.folders.includes(activeFolder)) {
+            activeFolder = null;
+          }
+          render();
+        });
+      } else {
+        $("authUserLabel").textContent = "未ログイン（ローカル保存）";
+        $("loginBtn").style.display = "inline-block";
+        $("logoutBtn").style.display = "none";
+        data = loadLocal();
+        activeFolder = null;
+        render();
+      }
+    });
+  </script>
+</body>
+</html>
